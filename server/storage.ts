@@ -7,12 +7,13 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
 
   getIssues(): Promise<Issue[]>;
+  getIssuesByUser(userId: string): Promise<Issue[]>;
   getIssue(id: string): Promise<Issue | undefined>;
-  createIssue(issue: InsertIssue): Promise<Issue>;
+  createIssue(issue: InsertIssue, authorId?: string): Promise<Issue>;
   updateIssueStatus(id: string, status: string): Promise<Issue | undefined>;
 
   getResponses(issueId: string): Promise<Response[]>;
-  createResponse(response: InsertResponse): Promise<Response>;
+  createResponse(response: InsertResponse, helperId?: string): Promise<Response>;
 }
 
 export class MemStorage implements IStorage {
@@ -47,16 +48,24 @@ export class MemStorage implements IStorage {
     );
   }
 
+  async getIssuesByUser(userId: string): Promise<Issue[]> {
+    return Array.from(this.issues.values())
+      .filter((i) => i.authorId === userId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
   async getIssue(id: string): Promise<Issue | undefined> {
     return this.issues.get(id);
   }
 
-  async createIssue(insertIssue: InsertIssue): Promise<Issue> {
+  async createIssue(insertIssue: InsertIssue, authorId?: string): Promise<Issue> {
     const id = randomUUID();
     const issue: Issue = {
       ...insertIssue,
       id,
       status: "open",
+      authorId: authorId ?? null,
+      imageData: insertIssue.imageData ?? null,
       createdAt: new Date(),
     };
     this.issues.set(id, issue);
@@ -77,11 +86,12 @@ export class MemStorage implements IStorage {
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }
 
-  async createResponse(insertResponse: InsertResponse): Promise<Response> {
+  async createResponse(insertResponse: InsertResponse, helperId?: string): Promise<Response> {
     const id = randomUUID();
     const response: Response = {
       ...insertResponse,
       id,
+      helperId: helperId ?? null,
       createdAt: new Date(),
     };
     this.responses.set(id, response);

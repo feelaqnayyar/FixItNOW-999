@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowLeft, Zap, Loader2, Camera, Upload, X, ImageIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useRef, useState } from "react";
+import { useUser } from "@/hooks/use-user";
 
 const URGENCY_DESCRIPTIONS: Record<string, string> = {
   low: "Can wait a few days",
@@ -33,9 +34,7 @@ function PhotoPicker({ value, onChange }: { value?: string | null; onChange: (v:
 
   function handleFile(file: File) {
     const reader = new FileReader();
-    reader.onload = (e) => {
-      onChange(e.target?.result as string);
-    };
+    reader.onload = (e) => onChange(e.target?.result as string);
     reader.readAsDataURL(file);
   }
 
@@ -90,21 +89,8 @@ function PhotoPicker({ value, onChange }: { value?: string | null; onChange: (v:
         <ImageIcon className="w-3 h-3" />
         Adding a photo helps people understand the issue faster
       </p>
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={onFileChange}
-      />
-      <input
-        ref={cameraInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={onFileChange}
-      />
+      <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onFileChange} />
+      <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFileChange} />
     </div>
   );
 }
@@ -113,6 +99,7 @@ export default function PostIssue() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const [photoData, setPhotoData] = useState<string | null>(null);
+  const { user } = useUser();
 
   const form = useForm<InsertIssue>({
     resolver: zodResolver(insertIssueSchema),
@@ -122,18 +109,17 @@ export default function PostIssue() {
       category: "other",
       location: "",
       urgency: "medium",
-      authorName: "",
+      authorName: user?.displayName ?? "",
       imageData: null,
     },
   });
-
-  const selectedUrgency = form.watch("urgency");
 
   const mutation = useMutation({
     mutationFn: (data: InsertIssue) => apiRequest("POST", "/api/issues", data),
     onSuccess: async (res) => {
       const issue = await res.json();
       queryClient.invalidateQueries({ queryKey: ["/api/issues"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/issues/mine"] });
       toast({ title: "Issue posted!", description: "People nearby will see your request." });
       navigate(`/issues/${issue.id}`);
     },
@@ -172,9 +158,10 @@ export default function PostIssue() {
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">Photo <span className="text-muted-foreground font-normal">(optional)</span></label>
+              <label className="text-sm font-medium">
+                Photo <span className="text-muted-foreground font-normal">(optional)</span>
+              </label>
               <PhotoPicker value={photoData} onChange={setPhotoData} />
             </div>
 
@@ -227,7 +214,7 @@ export default function PostIssue() {
                         className={`text-left px-3 py-2.5 rounded-lg border-2 transition-all ${
                           field.value === u
                             ? URGENCY_COLORS[u]
-                            : "border-border bg-muted/30 text-muted-foreground hover:border-border hover:bg-muted/60"
+                            : "border-border bg-muted/30 text-muted-foreground hover:bg-muted/60"
                         }`}
                       >
                         <p className="text-xs font-semibold capitalize">{u}</p>
@@ -284,8 +271,17 @@ export default function PostIssue() {
                 <FormItem>
                   <FormLabel>Your Name</FormLabel>
                   <FormControl>
-                    <Input data-testid="input-author-name" placeholder="e.g. Alex" {...field} />
+                    <Input
+                      data-testid="input-author-name"
+                      placeholder="e.g. Alex"
+                      {...field}
+                      readOnly={!!user}
+                      className={user ? "bg-muted/50 text-muted-foreground" : ""}
+                    />
                   </FormControl>
+                  {user && (
+                    <p className="text-xs text-muted-foreground">Using your account name</p>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
@@ -298,10 +294,7 @@ export default function PostIssue() {
               disabled={mutation.isPending}
             >
               {mutation.isPending ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Posting...
-                </>
+                <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Posting...</>
               ) : (
                 "Post Issue"
               )}

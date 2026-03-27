@@ -6,12 +6,14 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
+  displayName: text("display_name").notNull(),
   password: text("password").notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertUserSchema = createInsertSchema(users).omit({ id: true }).extend({
+  username: z.string().min(3, "Username must be at least 3 characters").max(20, "Username too long").regex(/^[a-z0-9_]+$/, "Only lowercase letters, numbers, and underscores"),
+  displayName: z.string().min(2, "Display name must be at least 2 characters"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -30,6 +32,7 @@ export const issues = pgTable("issues", {
   urgency: text("urgency").notNull(),
   status: text("status").notNull().default("open"),
   authorName: text("author_name").notNull(),
+  authorId: varchar("author_id"),
   imageData: text("image_data"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -38,6 +41,7 @@ export const insertIssueSchema = createInsertSchema(issues).omit({
   id: true,
   createdAt: true,
   status: true,
+  authorId: true,
 }).extend({
   category: z.enum(CATEGORIES),
   urgency: z.enum(URGENCY_LEVELS),
@@ -56,12 +60,14 @@ export const responses = pgTable("responses", {
   issueId: varchar("issue_id").notNull(),
   message: text("message").notNull(),
   helperName: text("helper_name").notNull(),
+  helperId: varchar("helper_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export const insertResponseSchema = createInsertSchema(responses).omit({
   id: true,
   createdAt: true,
+  helperId: true,
 }).extend({
   message: z.string().min(5, "Response must be at least 5 characters"),
   helperName: z.string().min(2, "Please enter your name"),
