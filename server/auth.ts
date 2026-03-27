@@ -1,11 +1,10 @@
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import createMemoryStore from "memorystore";
+import connectPgSimple from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import { storage } from "./storage";
-import type { Express, RequestHandler } from "express";
-import type { User } from "@shared/schema";
+import type { Express } from "express";
 
 declare global {
   namespace Express {
@@ -13,16 +12,19 @@ declare global {
   }
 }
 
-const MemoryStore = createMemoryStore(session);
+const PgSession = connectPgSimple(session);
 
 export function setupAuth(app: Express) {
   app.use(
     session({
+      store: new PgSession({
+        conString: process.env.DATABASE_URL,
+        createTableIfMissing: true,
+      }),
       secret: process.env.SESSION_SECRET || "fixitnow-secret-key",
       resave: false,
       saveUninitialized: false,
-      cookie: { secure: false, maxAge: 7 * 24 * 60 * 60 * 1000 },
-      store: new MemoryStore({ checkPeriod: 86400000 }),
+      cookie: { secure: false, maxAge: 30 * 24 * 60 * 60 * 1000 },
     })
   );
 
@@ -50,7 +52,7 @@ export async function hashPassword(password: string) {
   return bcrypt.hash(password, 10);
 }
 
-export function requireAuth(req: Express.Request, res: any, next: any) {
+export function requireAuth(req: any, res: any, next: any) {
   if (req.isAuthenticated()) return next();
   res.status(401).json({ message: "Not authenticated" });
 }

@@ -1,5 +1,15 @@
-import { type User, type InsertUser, type Issue, type InsertIssue, type Response, type InsertResponse } from "@shared/schema";
-import { randomUUID } from "crypto";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { eq, desc } from "drizzle-orm";
+import {
+  users, issues, responses,
+  type User, type InsertUser,
+  type Issue, type InsertIssue,
+  type Response, type InsertResponse,
+} from "@shared/schema";
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+export const db = drizzle(pool);
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -16,87 +26,63 @@ export interface IStorage {
   createResponse(response: InsertResponse, helperId?: string): Promise<Response>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-  private issues: Map<string, Issue>;
-  private responses: Map<string, Response>;
-
-  constructor() {
-    this.users = new Map();
-    this.issues = new Map();
-    this.responses = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find((u) => u.username === username);
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.insert(users).values(insertUser).returning();
     return user;
   }
 
   async getIssues(): Promise<Issue[]> {
-    return Array.from(this.issues.values()).sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
+    return db.select().from(issues).orderBy(desc(issues.createdAt));
   }
 
   async getIssuesByUser(userId: string): Promise<Issue[]> {
-    return Array.from(this.issues.values())
-      .filter((i) => i.authorId === userId)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return db.select().from(issues).where(eq(issues.authorId, userId)).orderBy(desc(issues.createdAt));
   }
 
   async getIssue(id: string): Promise<Issue | undefined> {
-    return this.issues.get(id);
+    const [issue] = await db.select().from(issues).where(eq(issues.id, id));
+    return issue;
   }
 
   async createIssue(insertIssue: InsertIssue, authorId?: string): Promise<Issue> {
-    const id = randomUUID();
-    const issue: Issue = {
-      ...insertIssue,
-      id,
-      status: "open",
-      authorId: authorId ?? null,
-      imageData: insertIssue.imageData ?? null,
-      createdAt: new Date(),
-    };
-    this.issues.set(id, issue);
+    const [issue] = await db
+      .insert(issues)
+      .values({ ...insertIssue, authorId: authorId ?? null })
+      .returning();
     return issue;
   }
 
   async updateIssueStatus(id: string, status: string): Promise<Issue | undefined> {
-    const issue = this.issues.get(id);
-    if (!issue) return undefined;
-    const updated = { ...issue, status };
-    this.issues.set(id, updated);
-    return updated;
+    const [issue] = await db
+      .update(issues)
+      .set({ status })
+      .where(eq(issues.id, id))
+      .returning();
+    return issue;
   }
 
   async getResponses(issueId: string): Promise<Response[]> {
-    return Array.from(this.responses.values())
-      .filter((r) => r.issueId === issueId)
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    return db.select().from(responses).where(eq(responses.issueId, issueId)).orderBy(responses.createdAt);
   }
 
   async createResponse(insertResponse: InsertResponse, helperId?: string): Promise<Response> {
-    const id = randomUUID();
-    const response: Response = {
-      ...insertResponse,
-      id,
-      helperId: helperId ?? null,
-      createdAt: new Date(),
-    };
-    this.responses.set(id, response);
+    const [response] = await db
+      .insert(responses)
+      .values({ ...insertResponse, helperId: helperId ?? null })
+      .returning();
     return response;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
