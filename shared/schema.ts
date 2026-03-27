@@ -30,6 +30,7 @@ export const issues = pgTable("issues", {
   urgency: text("urgency").notNull(),
   status: text("status").notNull().default("open"),
   authorName: text("author_name").notNull(),
+  imageData: text("image_data"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -44,6 +45,7 @@ export const insertIssueSchema = createInsertSchema(issues).omit({
   description: z.string().min(10, "Description must be at least 10 characters"),
   location: z.string().min(2, "Please enter your location"),
   authorName: z.string().min(2, "Please enter your name"),
+  imageData: z.string().nullable().optional(),
 });
 
 export type InsertIssue = z.infer<typeof insertIssueSchema>;

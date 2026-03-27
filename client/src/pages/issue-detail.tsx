@@ -1,6 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams, Link } from "wouter";
-import { type Issue, type Response, insertResponseSchema } from "@shared/schema";
+import { type Issue, type Response, insertResponseSchema, STATUSES } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,18 +9,33 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, MapPin, Clock, User, Zap, Loader2, MessageSquare, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, MapPin, Clock, User, Zap, Loader2, MessageSquare, HandHelping, CheckCircle2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useToast } from "@/hooks/use-toast";
-import { type InsertResponse, STATUSES } from "@shared/schema";
 
-const URGENCY_CONFIG: Record<string, { label: string; color: string }> = {
-  critical: { label: "Critical", color: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400 border-red-200 dark:border-red-800" },
-  high: { label: "High", color: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400 border-orange-200 dark:border-orange-800" },
-  medium: { label: "Medium", color: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400 border-yellow-200 dark:border-yellow-800" },
-  low: { label: "Low", color: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400 border-green-200 dark:border-green-800" },
+const URGENCY_CONFIG: Record<string, { label: string; border: string; badge: string }> = {
+  critical: {
+    label: "Critical",
+    border: "border-l-red-500",
+    badge: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
+  },
+  high: {
+    label: "High",
+    border: "border-l-orange-500",
+    badge: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
+  },
+  medium: {
+    label: "Medium",
+    border: "border-l-yellow-500",
+    badge: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
+  },
+  low: {
+    label: "Low",
+    border: "border-l-green-500",
+    badge: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
+  },
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -93,8 +108,9 @@ export default function IssueDetail() {
 
   if (!issue) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">
-        Issue not found.
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-3 text-muted-foreground">
+        <p>Issue not found.</p>
+        <Link href="/"><Button variant="outline" size="sm">Back to feed</Button></Link>
       </div>
     );
   }
@@ -103,56 +119,71 @@ export default function IssueDetail() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-background sticky top-0 z-10">
+      <header className="bg-card border-b border-border sticky top-0 z-10">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
           <Link href="/">
-            <Button data-testid="button-back" variant="ghost" size="icon" className="h-8 w-8">
+            <Button data-testid="button-back" variant="ghost" size="icon" className="h-8 w-8 -ml-1">
               <ArrowLeft className="w-4 h-4" />
             </Button>
           </Link>
           <div className="flex items-center gap-2">
-            <Zap className="w-5 h-5 text-primary" />
-            <span className="font-bold text-lg tracking-tight">FixItNow</span>
+            <div className="w-6 h-6 rounded-md bg-primary flex items-center justify-center">
+              <Zap className="w-3.5 h-3.5 text-primary-foreground" />
+            </div>
+            <span className="font-bold text-base tracking-tight">FixItNow</span>
           </div>
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto px-4 py-6 space-y-6">
-        <div className="space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <h1 data-testid="text-issue-title" className="text-xl font-bold leading-tight">{issue.title}</h1>
-            <span className={`text-xs font-medium px-2.5 py-1 rounded-full border whitespace-nowrap ${urgency.color}`}>
+      <main className="max-w-2xl mx-auto px-4 py-5 space-y-5">
+
+        {issue.imageData && (
+          <div className="rounded-xl overflow-hidden border border-border -mx-0">
+            <img
+              src={issue.imageData}
+              alt="Issue photo"
+              data-testid="img-issue-photo"
+              className="w-full max-h-72 object-cover"
+            />
+          </div>
+        )}
+
+        <div className={`bg-card rounded-xl border border-border border-l-4 ${urgency.border} p-4 space-y-3`}>
+          <div className="flex items-start justify-between gap-2">
+            <h1 data-testid="text-issue-title" className="text-lg font-bold leading-snug flex-1">
+              {issue.title}
+            </h1>
+            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${urgency.badge}`}>
               {urgency.label}
             </span>
           </div>
 
-          <p data-testid="text-issue-description" className="text-muted-foreground leading-relaxed">{issue.description}</p>
+          <p data-testid="text-issue-description" className="text-sm text-muted-foreground leading-relaxed">
+            {issue.description}
+          </p>
 
-          <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
             <span data-testid="text-issue-location" className="flex items-center gap-1.5">
-              <MapPin className="w-4 h-4" />
-              {issue.location}
+              <MapPin className="w-3.5 h-3.5" /> {issue.location}
             </span>
             <span className="flex items-center gap-1.5">
-              <Clock className="w-4 h-4" />
-              {timeAgo(issue.createdAt)}
+              <Clock className="w-3.5 h-3.5" /> {timeAgo(issue.createdAt)}
             </span>
             <span className="flex items-center gap-1.5">
-              <User className="w-4 h-4" />
-              {issue.authorName}
+              <User className="w-3.5 h-3.5" /> {issue.authorName}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="capitalize">{issue.category}</Badge>
+          <div className="flex items-center gap-2 pt-1 border-t border-border">
+            <Badge variant="secondary" className="capitalize text-xs">{issue.category}</Badge>
             <div className="flex items-center gap-2 ml-auto">
-              <span className="text-sm text-muted-foreground">Status:</span>
+              <span className="text-xs text-muted-foreground">Status:</span>
               <Select
                 value={issue.status}
                 onValueChange={(val) => statusMutation.mutate(val)}
                 disabled={statusMutation.isPending}
               >
-                <SelectTrigger data-testid="select-status" className="h-8 text-sm w-[140px]">
+                <SelectTrigger data-testid="select-status" className="h-7 text-xs w-[130px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -165,12 +196,10 @@ export default function IssueDetail() {
           </div>
         </div>
 
-        <div className="border-t border-border" />
-
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-muted-foreground" />
-            <h2 className="font-semibold">
+            <h2 className="font-semibold text-sm">
               {responses.length} {responses.length === 1 ? "Response" : "Responses"}
             </h2>
           </div>
@@ -182,20 +211,23 @@ export default function IssueDetail() {
               ))}
             </div>
           ) : responses.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-4 text-center">
-              No responses yet. Be the first to help!
-            </p>
+            <div className="text-center py-8 rounded-xl border border-dashed border-border text-muted-foreground">
+              <MessageSquare className="w-6 h-6 mx-auto mb-2 opacity-40" />
+              <p className="text-sm">No responses yet — be the first to help!</p>
+            </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {responses.map((r) => (
                 <Card key={r.id} data-testid={`card-response-${r.id}`} className="border border-border">
-                  <CardContent className="pt-4 space-y-2">
+                  <CardContent className="pt-4 pb-3 space-y-1.5">
                     <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-primary" />
-                      <span className="font-medium text-sm">{r.helperName}</span>
+                      <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
+                      </div>
+                      <span className="font-semibold text-sm">{r.helperName}</span>
                       <span className="text-xs text-muted-foreground ml-auto">{timeAgo(r.createdAt)}</span>
                     </div>
-                    <p className="text-sm text-muted-foreground">{r.message}</p>
+                    <p className="text-sm text-muted-foreground pl-8">{r.message}</p>
                   </CardContent>
                 </Card>
               ))}
@@ -204,9 +236,11 @@ export default function IssueDetail() {
         </div>
 
         {issue.status !== "resolved" && (
-          <div className="space-y-4">
-            <div className="border-t border-border" />
-            <h2 className="font-semibold">Offer Help</h2>
+          <div className="space-y-4 pb-6">
+            <div className="flex items-center gap-2">
+              <HandHelping className="w-4 h-4 text-muted-foreground" />
+              <h2 className="font-semibold text-sm">Offer Help</h2>
+            </div>
             <Form {...form}>
               <form
                 onSubmit={form.handleSubmit((data) => responseMutation.mutate(data))}
@@ -235,7 +269,7 @@ export default function IssueDetail() {
                         <Textarea
                           data-testid="input-response-message"
                           placeholder="How can you help? Share your availability, skills, or contact info..."
-                          className="resize-none min-h-[90px]"
+                          className="resize-none min-h-[80px]"
                           {...field}
                         />
                       </FormControl>

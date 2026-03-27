@@ -3,22 +3,41 @@ import { Link } from "wouter";
 import { type Issue, CATEGORIES, URGENCY_LEVELS } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MapPin, Clock, Plus, Zap, Filter } from "lucide-react";
+import { MapPin, Clock, Plus, Zap, SlidersHorizontal, ImageIcon } from "lucide-react";
 import { useState } from "react";
 
-const URGENCY_CONFIG: Record<string, { label: string; color: string }> = {
-  critical: { label: "Critical", color: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400 border-red-200 dark:border-red-800" },
-  high: { label: "High", color: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400 border-orange-200 dark:border-orange-800" },
-  medium: { label: "Medium", color: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400 border-yellow-200 dark:border-yellow-800" },
-  low: { label: "Low", color: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400 border-green-200 dark:border-green-800" },
+const URGENCY_CONFIG: Record<string, { label: string; border: string; badge: string; dot: string }> = {
+  critical: {
+    label: "Critical",
+    border: "border-l-red-500",
+    badge: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
+    dot: "bg-red-500",
+  },
+  high: {
+    label: "High",
+    border: "border-l-orange-500",
+    badge: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
+    dot: "bg-orange-500",
+  },
+  medium: {
+    label: "Medium",
+    border: "border-l-yellow-500",
+    badge: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
+    dot: "bg-yellow-500",
+  },
+  low: {
+    label: "Low",
+    border: "border-l-green-500",
+    badge: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
+    dot: "bg-green-500",
+  },
 };
 
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-  open: { label: "Open", color: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400" },
-  "in-progress": { label: "In Progress", color: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-400" },
-  resolved: { label: "Resolved", color: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400" },
+  open: { label: "Open", color: "text-blue-600 dark:text-blue-400" },
+  "in-progress": { label: "In Progress", color: "text-purple-600 dark:text-purple-400" },
+  resolved: { label: "Resolved", color: "text-gray-400 dark:text-gray-500" },
 };
 
 function timeAgo(date: string | Date) {
@@ -37,41 +56,54 @@ function IssueCard({ issue }: { issue: Issue }) {
 
   return (
     <Link href={`/issues/${issue.id}`}>
-      <Card
+      <div
         data-testid={`card-issue-${issue.id}`}
-        className="cursor-pointer hover:shadow-md transition-shadow border border-border"
+        className={`group cursor-pointer bg-card rounded-xl border border-border border-l-4 ${urgency.border} hover:shadow-md transition-all duration-200 overflow-hidden`}
       >
-        <CardHeader className="pb-2">
+        {issue.imageData && (
+          <div className="h-36 overflow-hidden">
+            <img
+              src={issue.imageData}
+              alt="Issue photo"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+          </div>
+        )}
+        <div className="p-4 space-y-3">
           <div className="flex items-start justify-between gap-2">
-            <h3 data-testid={`text-issue-title-${issue.id}`} className="font-semibold text-base leading-tight">
+            <h3 data-testid={`text-issue-title-${issue.id}`} className="font-semibold text-sm leading-snug line-clamp-2 flex-1">
               {issue.title}
             </h3>
-            <span className={`text-xs font-medium px-2 py-0.5 rounded-full border whitespace-nowrap ${urgency.color}`}>
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${urgency.badge}`}>
               {urgency.label}
             </span>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground line-clamp-2">{issue.description}</p>
-          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+
+          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{issue.description}</p>
+
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
-              <MapPin className="w-3 h-3" />
-              {issue.location}
+              <MapPin className="w-3 h-3 shrink-0" />
+              <span className="truncate max-w-[140px]">{issue.location}</span>
             </span>
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-1 ml-auto shrink-0">
               <Clock className="w-3 h-3" />
               {timeAgo(issue.createdAt)}
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="text-xs capitalize">{issue.category}</Badge>
-            <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${status.color}`}>
-              {status.label}
-            </span>
-            <span className="text-xs text-muted-foreground ml-auto">by {issue.authorName}</span>
+
+          <div className="flex items-center gap-2 pt-0.5 border-t border-border">
+            <Badge variant="secondary" className="text-xs capitalize px-2 py-0">{issue.category}</Badge>
+            <span className={`text-xs font-medium ${status.color}`}>{status.label}</span>
+            {issue.imageData && (
+              <span className="ml-auto text-muted-foreground">
+                <ImageIcon className="w-3 h-3" />
+              </span>
+            )}
+            <span className="text-xs text-muted-foreground ml-auto truncate max-w-[100px]">by {issue.authorName}</span>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </Link>
   );
 }
@@ -91,39 +123,45 @@ export default function Home() {
   });
 
   const openCount = issues.filter((i) => i.status === "open").length;
+  const criticalCount = issues.filter((i) => i.urgency === "critical" && i.status === "open").length;
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-background sticky top-0 z-10">
+      <header className="bg-card border-b border-border sticky top-0 z-10">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Zap className="w-5 h-5 text-primary" />
-            <span className="font-bold text-lg tracking-tight">FixItNow</span>
+            <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
+              <Zap className="w-4 h-4 text-primary-foreground" />
+            </div>
+            <span className="font-bold text-base tracking-tight">FixItNow</span>
           </div>
           <Link href="/post">
-            <Button data-testid="button-post-issue" size="sm" className="gap-1.5">
-              <Plus className="w-4 h-4" />
+            <Button data-testid="button-post-issue" size="sm" className="gap-1.5 h-8 text-sm px-3">
+              <Plus className="w-3.5 h-3.5" />
               Post Issue
             </Button>
           </Link>
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto px-4 py-6 space-y-5">
-        <div>
-          <h1 className="text-xl font-bold">Nearby Issues</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {openCount} open {openCount === 1 ? "issue" : "issues"} in your area
-          </p>
+      <main className="max-w-2xl mx-auto px-4 py-5 space-y-4">
+        <div className="flex items-end justify-between">
+          <div>
+            <h1 className="text-lg font-bold">Nearby Issues</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {openCount} open {openCount === 1 ? "issue" : "issues"}
+              {criticalCount > 0 && (
+                <span className="text-red-500 font-medium"> · {criticalCount} critical</span>
+              )}
+            </p>
+          </div>
         </div>
 
-        <div className="flex gap-2" data-testid="filter-bar">
-          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <Filter className="w-3.5 h-3.5" />
-          </div>
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
           <Select value={urgencyFilter} onValueChange={setUrgencyFilter}>
-            <SelectTrigger data-testid="select-urgency-filter" className="h-8 text-xs w-[120px]">
-              <SelectValue placeholder="Urgency" />
+            <SelectTrigger data-testid="select-urgency-filter" className="h-8 text-xs w-[130px]">
+              <SelectValue placeholder="All urgencies" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All urgencies</SelectItem>
@@ -133,8 +171,8 @@ export default function Home() {
             </SelectContent>
           </Select>
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger data-testid="select-category-filter" className="h-8 text-xs w-[130px]">
-              <SelectValue placeholder="Category" />
+            <SelectTrigger data-testid="select-category-filter" className="h-8 text-xs w-[140px]">
+              <SelectValue placeholder="All categories" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All categories</SelectItem>
@@ -148,14 +186,21 @@ export default function Home() {
         {isLoading ? (
           <div className="space-y-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-36 rounded-xl bg-muted animate-pulse" />
+              <div key={i} className="h-32 rounded-xl bg-muted animate-pulse" />
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-16 text-muted-foreground">
-            <Zap className="w-10 h-10 mx-auto mb-3 opacity-30" />
-            <p className="font-medium">No issues found</p>
-            <p className="text-sm mt-1">Be the first to post one</p>
+          <div className="text-center py-20 space-y-3">
+            <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mx-auto">
+              <Zap className="w-7 h-7 text-muted-foreground opacity-50" />
+            </div>
+            <div>
+              <p className="font-semibold text-foreground">No issues found</p>
+              <p className="text-sm text-muted-foreground mt-1">Your community looks good right now</p>
+            </div>
+            <Link href="/post">
+              <Button variant="outline" size="sm" className="mt-2">Post the first issue</Button>
+            </Link>
           </div>
         ) : (
           <div className="space-y-3">
