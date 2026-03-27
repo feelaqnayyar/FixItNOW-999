@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FixItNow</title>
+  <style>
+    body { font-family: Arial; margin:0; background:#f4f4f4; }
+    header { background:black; color:white; padding:15px; text-align:center; font-weight:bold; }
+    .container { padding:15px; }
+    input, textarea, select {
+      width:100%; padding:10px; margin:5px 0; border-radius:8px; border:1px solid #ccc;
+    }
+    button {
+      width:100%; padding:12px; background:black; color:white;
+      border:none; border-radius:8px; cursor:pointer;
+    }
+    .card {
+      background:white; padding:10px; margin-top:10px; border-radius:10px;
+    }
+    .tag {
+      font-size:12px; padding:3px 6px; background:red; color:white; border-radius:5px;
+    }
+  </style>
+</head>
+<body>
+
+<header>⚡ FixItNow (Beta)</header>
+
+<div class="container">
+
+  <h3>Post a Problem</h3>
+
+  <input id="title" placeholder="Title">
+  <textarea id="desc" placeholder="Describe your problem"></textarea>
+
+  <select id="urgency">
+    <option>ASAP 🔥</option>
+    <option>Today</option>
+    <option>Flexible</option>
+  </select>
+
+  <button onclick="post()">Post Problem</button>
+
+  <h3>Live Feed</h3>
+  <div id="feed"></div>
+
+</div>
+
+<script>
+let data = [];
+
+function post(){
+  let t = document.getElementById("title").value;
+  let d = document.getElementById("desc").value;
+  let u = document.getElementById("urgency").value;
+
+  if(!t || !d) return alert("Fill everything");
+
+  data.unshift({t,d,u});
+  render();
+
+  document.getElementById("title").value = "";
+  document.getElementById("desc").value = "";
+}
+
+function render(){
+  let feed = document.getElementById("feed");
+  feed.innerHTML = "";
+
+  data.forEach(p => {
+    feed.innerHTML += `
+      <div class="card">
+        <b>${p.t}</b> <span class="tag">${p.u}</span>
+        <p>${p.d}</p>
+        <button onclick="alert('Helper notified (demo)')">Help This</button>
+      </div>
+    `;
+  });
+}
+</script>
+
+</body>
+</html>
+
